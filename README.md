@@ -53,13 +53,13 @@ EPA is under active early development. **v0.1** is the current milestone:
 
 | Area | Status |
 |---|---|
-| Boot to `epa#` shell (Buildroot + custom PID 1 init) | ✅ works in QEMU |
+| Boot to `epa#` shell (Buildroot + custom PID 1 init) | ✅ works in QEMU (BIOS and UEFI) |
 | `hardware cpu / memory / pci / usb / disk` (text and `--json`) | ✅ done |
 | `firmware info` (BIOS/UEFI, SMBIOS, ACPI, Secure Boot, TPM) | ✅ done |
 | `system info` | ✅ done |
 | `report json` (with SHA-256) | ✅ done |
 | `/etc/epa.conf`, `config show` | ✅ done |
-| Command history and Tab completion | planned |
+| Command history, line editing and Tab completion | ✅ done |
 | Network, storage, filesystem, logs, security, plugins | out of scope until v0.5 / v1.0 |
 
 See [docs/roadmap.md](docs/roadmap.md) for the full v0.1 → v0.5 → v1.0 plan and

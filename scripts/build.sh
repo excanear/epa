@@ -21,6 +21,13 @@ APPLIED="$BUILD_OUT/.epa-applied-defconfig"
 if [ ! -f "$BUILD_OUT/.config" ] || ! cmp -s "$DEFCONFIG" "$APPLIED"; then
     echo "==> Configuring Buildroot (epa_qemu_x86_64_defconfig)..."
     make O="$BUILD_OUT" BR2_EXTERNAL="$BR2_EXTERNAL_EPA_PATH" epa_qemu_x86_64_defconfig
+    # Buildroot never removes files from target/. Have it reassembled from the
+    # packages already built, so that it matches the new configuration.
+    if [ -d "$BUILD_OUT/target" ]; then
+        rm -rf "${BUILD_OUT:?}/target"
+        find "$BUILD_OUT/build" -maxdepth 2 -name .stamp_target_installed -delete
+        rm -f "$BUILD_OUT"/build/host-gcc-final-*/.stamp_host_installed
+    fi
     cp "$DEFCONFIG" "$APPLIED"
 fi
 

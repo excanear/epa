@@ -39,12 +39,14 @@ All scripts honour both variables. `make clean` only removes the in-repo `build/
 
 ## Tests
 
-`make test` runs both suites:
+`make test` runs all suites (`make -j3 test` in parallel):
 
 - `make test-unit` builds the C code for the host with ASan/UBSan and runs `tests/unit/`. It needs
   neither Buildroot nor QEMU.
 - `make test-smoke` boots the built image in QEMU, runs commands at `epa#` and checks `exit` and
   `reboot`. Run `make build` first: it tests the image as last built. Needs `python3`.
+- `make test-uefi` boots the same image on UEFI firmware with a TPM 2.0, with Secure Boot off and
+  on. Needs the `ovmf` and `swtpm` packages.
 
  `EPA_SMOKE_TIMEOUT` (seconds, default 60) bounds the whole run.
 
@@ -57,8 +59,8 @@ Buildroot does not track changes in local packages by itself) - no full kernel/t
 ## Rebuilding after configuration changes
 
 `make build` re-applies the defconfig and the kernel config fragment when they change, and new packages are built automatically.
-Changes to the toolchain options (`BR2_TOOLCHAIN_*`) or removed packages need a full rebuild:
-delete the build directory first.
+A changed defconfig also reassembles the root filesystem, so removed packages do disappear. Changes
+to the toolchain options (`BR2_TOOLCHAIN_*`) need a full rebuild: delete the build directory first.
 
 ## Troubleshooting
 

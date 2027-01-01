@@ -3,64 +3,8 @@
 # runs commands at epa#, then expects exit and reboot to stop the VM cleanly.
 set -euo pipefail
 
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-TIMEOUT="${EPA_SMOKE_TIMEOUT:-60}"
-WORK="$(mktemp -d)"
-LOG="$WORK/console.log"
-QEMU_PID=""
-
-cleanup() {
-    if [ -n "$QEMU_PID" ]; then kill "$QEMU_PID" 2>/dev/null || true; fi
-    rm -rf "$WORK"
-}
-trap cleanup EXIT
-
-fail() {
-    echo "FAIL: $1" >&2
-    echo "--- last console output ---" >&2
-    tail -n 40 "$LOG" >&2 || true
-    exit 1
-}
-
-# wait_for <description> <command...>: poll until the command succeeds.
-wait_for() {
-    local what="$1"; shift
-    until "$@"; do
-        [ "$SECONDS" -lt "$TIMEOUT" ] || fail "timed out waiting for $what"
-        if ! kill -0 "$QEMU_PID" 2>/dev/null; then
-            "$@" && return 0
-            fail "QEMU exited while waiting for $what"
-        fi
-        sleep 0.2
-    done
-}
-console_has() { grep -aqF -- "$1" "$LOG"; }
-qemu_gone() { ! kill -0 "$QEMU_PID" 2>/dev/null; }
-
-send() { printf '%s\n' "$1" >&3; }
-
-# boot <name> [extra QEMU arguments]
-boot() {
-    LOG="$WORK/$1.log"
-    mkfifo "$WORK/$1.in"
-    exec 3<>"$WORK/$1.in"
-    bash "$REPO_ROOT/boot/qemu-run.sh" "${@:2}" <"$WORK/$1.in" >"$LOG" 2>&1 &
-    QEMU_PID=$!
-    wait_for "the epa# prompt" console_has "epa# "
-    echo "ok: booted to epa# (${SECONDS}s)"
-}
-
-# finish <command> <expected log message>
-finish() {
-    send "$1"
-    wait_for "shutdown message" console_has "$2"
-    wait_for "QEMU to stop" qemu_gone
-    wait "$QEMU_PID" || fail "QEMU exited with an error"
-    QEMU_PID=""
-    if console_has "Kernel panic"; then fail "kernel panic"; fi
-    if console_has "shell crashed"; then fail "the shell crashed"; fi
-    echo "ok: $1"
-}
+# shellcheck source=tests/smoke/lib.sh
+. "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 # Disks standing in for the machine under audit. snapshot=off: writes would
 # reach the files, so that the checksum proves there were none.
@@ -69,7 +13,7 @@ sha256sum "$WORK"/*.img >"$WORK/disks.sha256"
 drive() { echo "file=$WORK/$1.img,if=none,id=$1,format=raw,snapshot=off"; }
 
 # The report has to be read back afterwards: boot a copy of the image.
-cp --sparse=always "${EPA_BUILD_DIR:-$REPO_ROOT/build}/images/rootfs.ext2" "$WORK/rootfs.ext2"
+cp --sparse=always "$IMAGES/rootfs.ext2" "$WORK/rootfs.ext2"
 export EPA_ROOTFS="$WORK/rootfs.ext2"
 
 boot first \
@@ -89,11 +33,7 @@ echo "ok: hardware cpu"
 modules=("hardware cpu" "hardware memory" "hardware pci" "hardware usb" "hardware disk"
          "firmware info" "system info")
 for module in "${modules[@]}"; do
-    offset=$(stat -c %s "$LOG")
-    json_done() { tail -c "+$((offset + 1))" "$LOG" | tr -d '\r' | grep -qx '}'; }
-    send "$module --json"
-    wait_for "JSON from $module" json_done
-    tail -c "+$((offset + 1))" "$LOG" | tr -d '\r' | sed -n '/^{$/,/^}$/p' >"$WORK/${module/ /-}.json"
+    run_json "$module" "$WORK/${module/ /-}.json"
 done
 python3 - "$WORK" <<'PY' || fail "unexpected facts, see above"
 import json, sys
@@ -126,6 +66,14 @@ check(system["hostname"] == "epa-node" and any(m["target"] == "/" for m in syste
 PY
 echo "ok: all modules (--json)"
 
+# The console is a real terminal: Tab and the cursor keys must work.
+send $'vers\t'
+send $'nonsense\e[D\e[D\e[D\e[D\e[D\e[D\e[D\e[D\x0bhistory'
+# 1 help, 2 hardware cpu, then the modules, then the completed "version"
+wait_for "history with the completed command" console_has "$((3 + ${#modules[@]}))  version"
+if console_has "unknown command"; then fail "line editing produced a wrong command"; fi
+echo "ok: line editing, completion, history"
+
 send "config show"
 wait_for "configuration" console_has "output dir"
 echo "ok: config show"
@@ -136,6 +84,11 @@ sha256sum --quiet -c "$WORK/disks.sha256" || fail "a target disk was modified"
 echo "ok: target disks untouched"
 
 debugfs="${EPA_BUILD_DIR:-$REPO_ROOT/build}/host/sbin/debugfs"
+for path in /bin/sh /bin/busybox /bin/bash; do
+    "$debugfs" -R "stat $path" "$EPA_ROOTFS" 2>&1 | grep -q "File not found" ||
+        fail "$path is in the image: epa# must be the only shell"
+done
+echo "ok: no other shell in the image"
 "$debugfs" -R "rdump /var/reports $WORK" "$EPA_ROOTFS" 2>/dev/null
 (cd "$WORK/reports" && sha256sum --quiet -c ./*.sha256) || fail "report checksum mismatch"
 python3 - "$WORK"/reports/*.json <<'PY' || fail "unexpected report"

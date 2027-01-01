@@ -2,6 +2,7 @@
 #define EPA_CLI_H
 
 #include "epa/config.h"
+#include "epa/line.h"
 
 #include <stdbool.h>
 #include <stdio.h>
@@ -17,6 +18,7 @@ typedef struct epa_shell {
     FILE *out;
     const char *root; /* see epa_module_ctx_t */
     const epa_config_t *config;
+    epa_history_t history;
     bool done;
     int exit_code;
 } epa_shell_t;
@@ -27,6 +29,9 @@ int epa_shell_run(epa_shell_t *sh);
 
 /* Runs one command line (modified in place). Returns 0 on success. */
 int epa_shell_execute(epa_shell_t *sh, char *line);
+
+/* epa_complete_fn for command lines. */
+void epa_shell_complete(const char *text, epa_completions_t *result);
 
 /* Splits a line in place on blanks; "double quotes" group words. Returns the
  * number of arguments, or -1 with *error set. */

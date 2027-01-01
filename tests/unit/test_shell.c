@@ -47,6 +47,7 @@ int main(void) {
     expect("config\n", 0, "usage: config show");
     expect("report xml\n", 0, "usage: report json");
     expect("report json\n", 0, "epa: report failed: ");
+    expect("version\nversion\n\nhistory\n", 0, "   1  version\n   2  history\n");
     expect("reboot now\n", 0, "usage: reboot");
 
     char *out = session("exit\nversion\n");

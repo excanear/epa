@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: make test-unit
+
+  # Builds toolchain, kernel and root filesystem from scratch, which takes hours:
+  # not on every pull request push. Start it by hand for a branch if needed.
+  image:
+    if: github.event_name != 'pull_request'
+    needs: unit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - name: Install host tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential cmake git bc rsync cpio \
+            unzip wget libncurses-dev qemu-system-x86 ovmf swtpm
+      - name: Cache Buildroot downloads
+        uses: actions/cache@v6
+        with:
+          path: third_party/buildroot/dl
+          key: buildroot-dl-${{ hashFiles('.gitmodules', 'br2-external/configs/*') }}
+          restore-keys: buildroot-dl-
+      - run: make build
+      - run: make test-smoke
+      - run: make test-uefi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: epa-qemu-x86_64
+          path: |
+            build/images/bzImage
+            build/images/rootfs.ext2

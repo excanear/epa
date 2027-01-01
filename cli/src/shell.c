@@ -3,11 +3,14 @@
 #include "epa/report.h"
 
 #include <string.h>
+#include <termios.h>
+#include <unistd.h>
 
 #ifndef EPA_VERSION
 #define EPA_VERSION "dev"
 #endif
 
+#define PROMPT "epa# "
 #define MAX_LINE 256
 #define MAX_ARGS 16
 
@@ -22,6 +25,7 @@ typedef struct epa_command {
 static int cmd_help(epa_shell_t *sh, int argc, char **argv);
 static int cmd_version(epa_shell_t *sh, int argc, char **argv);
 static int cmd_clear(epa_shell_t *sh, int argc, char **argv);
+static int cmd_history(epa_shell_t *sh, int argc, char **argv);
 static int cmd_config(epa_shell_t *sh, int argc, char **argv);
 static int cmd_report(epa_shell_t *sh, int argc, char **argv);
 static int cmd_reboot(epa_shell_t *sh, int argc, char **argv);
@@ -31,6 +35,7 @@ static const epa_command_t COMMANDS[] = {
     { "help", "help [command]", "show available commands, or details about one", NULL, cmd_help },
     { "version", "version", "show the EPA version", NULL, cmd_version },
     { "clear", "clear", "clear the screen", NULL, cmd_clear },
+    { "history", "history", "list the commands entered so far", NULL, cmd_history },
     { "report", "report json", "run every module and save a JSON report", "json", cmd_report },
     { "config", "config show", "show the active configuration", "show", cmd_config },
     { "reboot", "reboot", "restart the machine", NULL, cmd_reboot },
@@ -105,6 +110,14 @@ static int cmd_version(epa_shell_t *sh, int argc, char **argv) {
 static int cmd_clear(epa_shell_t *sh, int argc, char **argv) {
     (void)argc, (void)argv;
     fputs("\033[H\033[2J", sh->out);
+    return 0;
+}
+
+static int cmd_history(epa_shell_t *sh, int argc, char **argv) {
+    (void)argc, (void)argv;
+    for (int i = 0; i < sh->history.count; i++) {
+        fprintf(sh->out, "%4d  %s\n", i + 1, sh->history.entries[i]);
+    }
     return 0;
 }
 
@@ -215,27 +228,109 @@ int epa_shell_execute(epa_shell_t *sh, char *line) {
     return fail_unknown(sh, "command", argv[0]);
 }
 
+static void offer(epa_completions_t *result, const char *word, const char *item) {
+    if (strncmp(item, word, result->prefix_len) != 0 || result->count == EPA_COMPLETIONS_MAX) {
+        return;
+    }
+    for (int i = 0; i < result->count; i++) {
+        if (strcmp(result->items[i], item) == 0) return; /* areas repeat */
+    }
+    result->items[result->count++] = item;
+}
+
+void epa_shell_complete(const char *text, epa_completions_t *result) {
+    char copy[MAX_LINE], *words[MAX_ARGS];
+    const char *error;
+    size_t len = strlen(text);
+    result->count = 0;
+    result->prefix_len = 0;
+    if (len >= sizeof(copy)) {
+        return;
+    }
+    memcpy(copy, text, len + 1);
+    int count = epa_args_split(copy, words, MAX_ARGS, &error);
+    if (count < 0) {
+        return;
+    }
+
+    /* The word being typed: none yet after a blank. */
+    const char *word = "";
+    if (count > 0 && text[len - 1] != ' ') {
+        word = words[--count];
+    }
+    result->prefix_len = strlen(word);
+
+    /* "help" takes the same words as the commands themselves. */
+    bool help = count > 0 && strcmp(words[0], "help") == 0;
+    char **path = words + help;
+    count -= help;
+
+    if (count == 0) {
+        for (size_t i = 0; i < COMMAND_COUNT; i++) offer(result, word, COMMANDS[i].name);
+        for (size_t i = 0; epa_modules[i]; i++) offer(result, word, epa_modules[i]->area);
+    } else if (count == 1) {
+        const epa_command_t *cmd = find_command(path[0]);
+        if (cmd && cmd->arg && !help) offer(result, word, cmd->arg);
+        for (size_t i = 0; epa_modules[i]; i++) {
+            if (strcmp(epa_modules[i]->area, path[0]) == 0) offer(result, word, epa_modules[i]->name);
+        }
+    } else if (count == 2 && !help && epa_module_find(path[0], path[1])) {
+        offer(result, word, "--json");
+    }
+}
+
+/* Plain input, for pipes and tests. Returns false at end of input. */
+static bool read_plain(epa_shell_t *sh, char *line, size_t size) {
+    fputs(PROMPT, sh->out);
+    fflush(sh->out);
+    if (!fgets(line, (int)size, sh->in)) {
+        return false;
+    }
+    if (!strchr(line, '\n') && !feof(sh->in)) {
+        /* Too long: drop all of it, never run the remainder as a command. */
+        int c;
+        while ((c = fgetc(sh->in)) != '\n' && c != EOF) {}
+        fputs("epa: line too long\n", sh->out);
+        line[0] = '\0';
+    }
+    line[strcspn(line, "\r\n")] = '\0';
+    return true;
+}
+
+static bool enter_raw_mode(int fd, struct termios *saved) {
+    if (!isatty(fd) || tcgetattr(fd, saved) != 0) {
+        return false;
+    }
+    struct termios raw = *saved;
+    raw.c_lflag &= ~(tcflag_t)(ICANON | ECHO | ISIG | IEXTEN);
+    raw.c_iflag &= ~(tcflag_t)IXON;
+    raw.c_cc[VMIN] = 1;
+    raw.c_cc[VTIME] = 0;
+    return tcsetattr(fd, TCSADRAIN, &raw) == 0;
+}
+
 int epa_shell_run(epa_shell_t *sh) {
     char line[MAX_LINE];
+    struct termios saved;
+    bool terminal = enter_raw_mode(fileno(sh->in), &saved);
 
     while (!sh->done) {
-        fputs("epa# ", sh->out);
-        fflush(sh->out);
-
-        if (!fgets(line, sizeof(line), sh->in)) {
-            /* EOF on input (e.g. serial console closed) */
+        bool ok = terminal ? epa_line_read(sh->in, sh->out, PROMPT, &sh->history,
+                                           epa_shell_complete, line, sizeof(line))
+                           : read_plain(sh, line, sizeof(line));
+        if (!ok) {
+            /* End of input (e.g. serial console closed) */
             fputc('\n', sh->out);
             break;
         }
-        if (!strchr(line, '\n') && !feof(sh->in)) {
-            /* Too long: drop all of it, never run the remainder as a command. */
-            int c;
-            while ((c = fgetc(sh->in)) != '\n' && c != EOF) {}
-            fputs("epa: line too long\n", sh->out);
-            continue;
-        }
+        epa_history_add(&sh->history, line);
         epa_shell_execute(sh, line);
         fflush(sh->out);
     }
+
+    if (terminal) {
+        tcsetattr(fileno(sh->in), TCSADRAIN, &saved);
+    }
+    epa_history_free(&sh->history);
     return sh->exit_code;
 }

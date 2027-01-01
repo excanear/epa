@@ -19,6 +19,7 @@ add_library(epa-lib STATIC
     core/src/smbios.c
     core/src/source.c
     cli/src/args.c
+    cli/src/line.c
     cli/src/shell.c
     modules/firmware/info.c
     modules/hardware/cpu.c

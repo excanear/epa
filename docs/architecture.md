@@ -68,5 +68,5 @@ ACPI, TPM, procfs-derived system facts) is parsed directly in `core`/`modules`.
 
 Buildroot (`third_party/buildroot`, git submodule) via a `BR2_EXTERNAL` tree (`br2-external/`).
 EPA's C sources build as a Buildroot package (`br2-external/package/epa/`) using CMake, producing
-a single static `epa-init` binary that becomes `/sbin/init` on the target. See
+a single `epa-init` binary (dynamically linked) that becomes `/sbin/init` on the target. See
 [build.md](build.md) for the developer workflow.
