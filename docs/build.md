@@ -6,7 +6,7 @@ EPA is built with [Buildroot](https://buildroot.org/), which requires a Linux ho
 use WSL2 (Ubuntu recommended).
 
 Host packages needed (Ubuntu/Debian): `build-essential cmake git bc rsync cpio unzip wget
-libncurses-dev`.
+libncurses-dev qemu-system-x86`.
 
 The project directory path **must not contain spaces** - this is a hard Buildroot requirement
 (its kconfig/make tooling breaks on space-containing paths).
@@ -25,11 +25,28 @@ enough for day-to-day use.
 Build output goes to `build/` (gitignored). Images end up at `build/images/bzImage` and
 `build/images/rootfs.ext2`.
 
+### Repo on a Windows drive (WSL2)
+
+Building under `/mnt/*` is slow and case-insensitive. Keep the repo there if you like, but put
+Buildroot and the build output on the WSL filesystem:
+
+```
+export EPA_BUILDROOT_DIR=~/epa-buildroot   # checkout of the pinned third_party/buildroot commit
+export EPA_BUILD_DIR=~/epa-build
+```
+
+All scripts honour both variables. `make clean` only removes the in-repo `build/`.
+
+## Smoke test
+
+`make test` boots the image in QEMU, waits for `epa#`, runs `help`, then `exit`, and checks that
+the appliance powers off. `EPA_SMOKE_TIMEOUT` (seconds, default 120) bounds the whole run.
+
 ## Rebuilding after C source changes
 
 Editing files under `core/`, `cli/`, or `modules/` and re-running `make build` triggers an
-incremental rebuild of just the `epa` package (via Buildroot's package dependency tracking) - no
-full kernel/toolchain rebuild needed.
+incremental rebuild of just the `epa` package (`scripts/build.sh` calls `epa-rebuild`, since
+Buildroot does not track changes in local packages by itself) - no full kernel/toolchain rebuild needed.
 
 ## Troubleshooting
 

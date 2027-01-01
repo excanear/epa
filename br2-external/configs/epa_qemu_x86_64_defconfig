@@ -26,7 +26,3 @@ BR2_TARGET_ROOTFS_EXT2_SIZE="256M"
 
 # Root filesystem overlay (default /etc/epa.conf, motd, ...)
 BR2_ROOTFS_OVERLAY="$(BR2_EXTERNAL_EPA_PATH)/board/epa/qemu/rootfs-overlay"
-
-# host-qemu so `make run` can boot the image directly
-BR2_PACKAGE_HOST_QEMU=y
-BR2_PACKAGE_HOST_QEMU_SYSTEM_MODE=y

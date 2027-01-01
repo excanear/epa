@@ -7,6 +7,9 @@
 EPA_VERSION = 0.1.0
 EPA_SITE = $(BR2_EXTERNAL_EPA_PATH)/..
 EPA_SITE_METHOD = local
+# The source dir is the repo root: never copy the build output or Buildroot
+# itself into the package build dir (build/ would be copied into itself).
+EPA_OVERRIDE_SRCDIR_RSYNC_EXCLUSIONS = --exclude /build --exclude /third_party
 EPA_LICENSE = MIT
 EPA_LICENSE_FILES = LICENSE
 EPA_INSTALL_STAGING = NO
