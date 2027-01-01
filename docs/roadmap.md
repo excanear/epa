@@ -1,8 +1,8 @@
 # EPA Roadmap
 
-## v0.1 (current)
+## v0.1 (released)
 Boot, CLI shell, hardware modules (cpu/memory/pci/usb/disk), firmware module, system module,
-JSON report, `/etc/epa.conf`.
+JSON report, `/etc/epa.conf`, bootable ISO.
 
 ## v0.5
 Network module, storage module, filesystem module, logs module, plugin system (dlopen-based).
