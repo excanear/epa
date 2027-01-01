@@ -18,6 +18,15 @@ static const char *level_name(epa_log_level_t level) {
     }
 }
 
+void epa_log_set_level(epa_log_level_t min_level) {
+    g_min_level = min_level;
+}
+
+const char *epa_log_level_name(epa_log_level_t level) {
+    static const char *const NAMES[] = { "debug", "info", "warn", "error" };
+    return level <= EPA_LOG_ERROR ? NAMES[level] : "?";
+}
+
 void epa_log_init(epa_log_level_t min_level) {
     g_min_level = min_level;
 
@@ -38,6 +47,7 @@ void epa_log(epa_log_level_t level, const char *fmt, ...) {
     fprintf(stdout, "[%s] ", level_name(level));
     vfprintf(stdout, fmt, args);
     fputc('\n', stdout);
+    fflush(stdout); /* or a forked child would print it again */
     va_end(args);
 
     if (g_log_file) {

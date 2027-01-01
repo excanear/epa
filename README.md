@@ -22,7 +22,8 @@ userspace. It exists to answer one question fast, on a machine you're authorized
 epa# hardware cpu
 epa# firmware info
 epa# report json
-Report written to /var/reports/epa-report-2026-07-28T19-42-00.json
+Report written to /var/reports/epa-report-2026-07-28T19-42-00Z.json
+SHA-256: 5f2c...
 ```
 
 ## Why
@@ -52,12 +53,13 @@ EPA is under active early development. **v0.1** is the current milestone:
 
 | Area | Status |
 |---|---|
-| Boot to `epa#` shell (Buildroot + custom PID 1 init) | 🚧 in progress |
-| `hardware cpu / memory / pci / usb / disk` | planned |
-| `firmware info` (BIOS/UEFI, SMBIOS, ACPI, Secure Boot, TPM) | planned |
-| `system info` | planned |
-| `report json` | planned |
-| `/etc/epa.conf` | planned |
+| Boot to `epa#` shell (Buildroot + custom PID 1 init) | ✅ works in QEMU (BIOS and UEFI) |
+| `hardware cpu / memory / pci / usb / disk` (text and `--json`) | ✅ done |
+| `firmware info` (BIOS/UEFI, SMBIOS, ACPI, Secure Boot, TPM) | ✅ done |
+| `system info` | ✅ done |
+| `report json` (with SHA-256) | ✅ done |
+| `/etc/epa.conf`, `config show` | ✅ done |
+| Command history, line editing and Tab completion | ✅ done |
 | Network, storage, filesystem, logs, security, plugins | out of scope until v0.5 / v1.0 |
 
 See [docs/roadmap.md](docs/roadmap.md) for the full v0.1 → v0.5 → v1.0 plan and
@@ -101,8 +103,8 @@ mechanisms, and it never will by design. Use it responsibly and only where you h
 ## Contributing
 
 The project is young and the architecture is still settling — see
-[docs/architecture.md](docs/architecture.md) for the module contract before adding a new one, and
-[docs/module-authoring.md](docs/module-authoring.md) once it lands (v0.1 milestone M7).
+[docs/architecture.md](docs/architecture.md) for the module contract and
+[docs/module-authoring.md](docs/module-authoring.md) before adding a new one.
 
 ## License
 

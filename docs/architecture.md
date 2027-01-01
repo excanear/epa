@@ -14,7 +14,8 @@ epa# shell (cli/) <-> module registry (core/ + modules/) <-> report generator (m
 
 There is no login prompt, no getty, no other userspace program. `epa-init` mounts `/proc`,
 `/sys`, `/dev`, reads `/etc/epa.conf`, forks the interactive shell, and reaps children until the
-shell exits, at which point it powers the machine off.
+shell exits, at which point it powers the machine off (or restarts it, for `reboot`). If the shell
+ends any other way, e.g. a crashing module, it is started again.
 
 ## Repository layout
 
@@ -48,13 +49,18 @@ typedef struct epa_module {
 } epa_module_t;
 ```
 
+`ctx->root` prefixes every `/proc` and `/sys` path: empty on the target, a fixture directory in
+unit tests. A value that cannot be read is recorded with its reason
+(`epa_facts_add_unavailable()`), which JSON shows as `{"available": false, "reason": "..."}`.
+
 Modules register into a static table (`core/src/module_registry.c`); there is no dynamic loading
 in v0.1 (see `plugins/README.md` for when that changes).
 
 ## Data sources
 
 Facts are read natively from `/proc` and `/sys` wherever practical. The sole vendored external
-tool in v0.1 is `smartmontools` (`smartctl -j`), used for disk SMART data - reimplementing
+tool in v0.1 is `smartmontools` (`smartctl --json=g`, information options only), used for disk
+identity and SMART data - reimplementing
 ATA/NVMe SMART parsing was judged not worth it. Everything else (CPU/cpuid, PCI, USB, DMI/SMBIOS,
 ACPI, TPM, procfs-derived system facts) is parsed directly in `core`/`modules`.
 
@@ -62,5 +68,5 @@ ACPI, TPM, procfs-derived system facts) is parsed directly in `core`/`modules`.
 
 Buildroot (`third_party/buildroot`, git submodule) via a `BR2_EXTERNAL` tree (`br2-external/`).
 EPA's C sources build as a Buildroot package (`br2-external/package/epa/`) using CMake, producing
-a single static `epa-init` binary that becomes `/sbin/init` on the target. See
+a single `epa-init` binary (dynamically linked) that becomes `/sbin/init` on the target. See
 [build.md](build.md) for the developer workflow.

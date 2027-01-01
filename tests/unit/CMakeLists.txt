@@ -1,0 +1,5 @@
+foreach(name args line render shell process cpu memory pci usb disk sha256 config firmware system report)
+    add_executable(test_${name} test_${name}.c)
+    target_link_libraries(test_${name} PRIVATE epa-lib)
+    add_test(NAME ${name} COMMAND test_${name})
+endforeach()
