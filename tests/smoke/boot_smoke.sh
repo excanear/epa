@@ -44,8 +44,7 @@ boot() {
     LOG="$WORK/$1.log"
     mkfifo "$WORK/$1.in"
     exec 3<>"$WORK/$1.in"
-    # -snapshot: never modify the built rootfs image.
-    bash "$REPO_ROOT/boot/qemu-run.sh" -snapshot "${@:2}" <"$WORK/$1.in" >"$LOG" 2>&1 &
+    bash "$REPO_ROOT/boot/qemu-run.sh" "${@:2}" <"$WORK/$1.in" >"$LOG" 2>&1 &
     QEMU_PID=$!
     wait_for "the epa# prompt" console_has "epa# "
     echo "ok: booted to epa# (${SECONDS}s)"
@@ -69,6 +68,10 @@ for d in sata nvme; do head -c 16M /dev/urandom >"$WORK/$d.img"; done
 sha256sum "$WORK"/*.img >"$WORK/disks.sha256"
 drive() { echo "file=$WORK/$1.img,if=none,id=$1,format=raw,snapshot=off"; }
 
+# The report has to be read back afterwards: boot a copy of the image.
+cp --sparse=always "${EPA_BUILD_DIR:-$REPO_ROOT/build}/images/rootfs.ext2" "$WORK/rootfs.ext2"
+export EPA_ROOTFS="$WORK/rootfs.ext2"
+
 boot first \
     -device ahci,id=ahci -drive "$(drive sata)" -device ide-hd,bus=ahci.0,drive=sata,serial=EPASATA1 \
     -drive "$(drive nvme)" -device nvme,drive=nvme,serial=EPANVME1 \
@@ -83,17 +86,21 @@ wait_for "CPU vulnerabilities" console_has "spectre v2"
 echo "ok: hardware cpu"
 
 # Runs each module with --json and saves the object it prints.
-for module in cpu memory pci usb disk; do
+modules=("hardware cpu" "hardware memory" "hardware pci" "hardware usb" "hardware disk"
+         "firmware info" "system info")
+for module in "${modules[@]}"; do
     offset=$(stat -c %s "$LOG")
     json_done() { tail -c "+$((offset + 1))" "$LOG" | tr -d '\r' | grep -qx '}'; }
-    send "hardware $module --json"
-    wait_for "JSON from hardware $module" json_done
-    tail -c "+$((offset + 1))" "$LOG" | tr -d '\r' | sed -n '/^{$/,/^}$/p' >"$WORK/$module.json"
+    send "$module --json"
+    wait_for "JSON from $module" json_done
+    tail -c "+$((offset + 1))" "$LOG" | tr -d '\r' | sed -n '/^{$/,/^}$/p' >"$WORK/${module/ /-}.json"
 done
 python3 - "$WORK" <<'PY' || fail "unexpected facts, see above"
 import json, sys
-cpu, memory, pci, usb, disk = (
-    json.load(open(f"{sys.argv[1]}/{m}.json")) for m in ("cpu", "memory", "pci", "usb", "disk"))
+cpu, memory, pci, usb, disk, firmware, system = (
+    json.load(open(f"{sys.argv[1]}/{m}.json")) for m in (
+        "hardware-cpu", "hardware-memory", "hardware-pci", "hardware-usb", "hardware-disk",
+        "firmware-info", "system-info"))
 
 def check(ok, what, data):
     if not ok:
@@ -112,12 +119,34 @@ for serial, bus in (("EPASATA1", "ATA"), ("EPANVME1", "NVMe")):
     d = disks.get(serial, {})
     check(d.get("bus") == bus and d["size_bytes"] == 16 << 20, serial, disk)
     check(d["smart"].get("health") == "passed", f"{serial} SMART", d)
+check(firmware["boot_mode"] == "Legacy BIOS" and firmware["bios"]["vendor"] == "SeaBIOS"
+      and "FACP" in firmware["acpi_tables"], "firmware", firmware)
+check(system["hostname"] == "epa-node" and any(m["target"] == "/" for m in system["mounts"]),
+      "system", system)
 PY
-echo "ok: hardware cpu, memory, pci, usb, disk (--json)"
+echo "ok: all modules (--json)"
+
+send "config show"
+wait_for "configuration" console_has "output dir"
+echo "ok: config show"
+send "report json"
+wait_for "report" console_has "SHA-256: "
 finish "exit" "shell exited, powering off"
 sha256sum --quiet -c "$WORK/disks.sha256" || fail "a target disk was modified"
 echo "ok: target disks untouched"
 
-boot second
+debugfs="${EPA_BUILD_DIR:-$REPO_ROOT/build}/host/sbin/debugfs"
+"$debugfs" -R "rdump /var/reports $WORK" "$EPA_ROOTFS" 2>/dev/null
+(cd "$WORK/reports" && sha256sum --quiet -c ./*.sha256) || fail "report checksum mismatch"
+python3 - "$WORK"/reports/*.json <<'PY' || fail "unexpected report"
+import json, sys
+report = json.load(open(sys.argv[1]))
+assert list(report) == ["report", "hardware", "firmware", "system"], list(report)
+assert list(report["hardware"]) == ["cpu", "memory", "pci", "usb", "disk"], list(report["hardware"])
+assert any(d["serial"] == "EPASATA1" for d in report["hardware"]["disk"]["disks"])
+PY
+echo "ok: report json, checksum verified"
+
+boot second -snapshot
 finish "reboot" "shell exited, rebooting" # QEMU runs with -no-reboot
 echo "PASS (${SECONDS}s)"

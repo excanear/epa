@@ -7,7 +7,10 @@ static int exit_code;
 static char *session(const char *input) {
     char *buf = NULL;
     size_t size;
-    epa_shell_t sh = { .root = "/nonexistent" };
+    epa_config_t config;
+    epa_config_defaults(&config);
+    strcpy(config.output_dir, "/proc/nope"); /* reports must fail, not land on the host */
+    epa_shell_t sh = { .root = "/nonexistent", .config = &config };
     sh.in = fmemopen((void *)input, strlen(input), "r");
     sh.out = open_memstream(&buf, &size);
     exit_code = epa_shell_run(&sh);
@@ -40,6 +43,10 @@ int main(void) {
     expect("hardware cpu\n", 0, "not available (");
     expect("hardware \"cpu\n", 0, "missing closing quote");
     expect("reboot\nversion\n", EPA_SHELL_REBOOT, "epa# ");
+    expect("config show\n", 0, "hostname      : epa-node\n");
+    expect("config\n", 0, "usage: config show");
+    expect("report xml\n", 0, "usage: report json");
+    expect("report json\n", 0, "epa: report failed: ");
     expect("reboot now\n", 0, "usage: reboot");
 
     char *out = session("exit\nversion\n");

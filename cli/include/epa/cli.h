@@ -1,6 +1,8 @@
 #ifndef EPA_CLI_H
 #define EPA_CLI_H
 
+#include "epa/config.h"
+
 #include <stdbool.h>
 #include <stdio.h>
 
@@ -14,6 +16,7 @@ typedef struct epa_shell {
     FILE *in;
     FILE *out;
     const char *root; /* see epa_module_ctx_t */
+    const epa_config_t *config;
     bool done;
     int exit_code;
 } epa_shell_t;

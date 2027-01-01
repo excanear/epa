@@ -24,6 +24,17 @@ if [ ! -f "$BUILD_OUT/.config" ] || ! cmp -s "$DEFCONFIG" "$APPLIED"; then
     cp "$DEFCONFIG" "$APPLIED"
 fi
 
+# The same goes for the kernel config fragment, once a kernel has been built.
+FRAGMENT="$REPO_ROOT/kernel/epa_qemu_defconfig"
+APPLIED="$BUILD_OUT/.epa-applied-kernel-fragment"
+if ! cmp -s "$FRAGMENT" "$APPLIED"; then
+    if compgen -G "$BUILD_OUT/build/linux-[0-9]*/.stamp_built" >/dev/null; then
+        echo "==> Kernel config changed, rebuilding the kernel..."
+        make O="$BUILD_OUT" BR2_EXTERNAL="$BR2_EXTERNAL_EPA_PATH" linux-reconfigure
+    fi
+    cp "$FRAGMENT" "$APPLIED"
+fi
+
 # Buildroot does not track changes in local packages: drop the epa build dir so
 # the package is always rebuilt from the current sources (takes seconds).
 if compgen -G "$BUILD_OUT/build/epa-*" >/dev/null; then

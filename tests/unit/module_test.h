@@ -35,12 +35,17 @@ static inline int count(const epa_fact_set_t *set, const char *key) {
     return n;
 }
 
-static inline void run_module(const char *name, const char *root, epa_fact_set_t *facts) {
-    const epa_module_t *m = epa_module_find("hardware", name);
+static inline void run_area_module(const char *area, const char *name, const char *root,
+                                   epa_fact_set_t *facts) {
+    const epa_module_t *m = epa_module_find(area, name);
     epa_module_ctx_t ctx = { .root = root };
     epa_facts_init(facts);
     CHECK(m && m->run(&ctx, facts) == 0);
     CHECK(!epa_facts_oom(facts));
+}
+
+static inline void run_module(const char *name, const char *root, epa_fact_set_t *facts) {
+    run_area_module("hardware", name, root, facts);
 }
 
 static inline void fixture_link(const char *root, const char *path, const char *target) {

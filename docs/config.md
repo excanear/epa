@@ -14,6 +14,8 @@ config file must never prevent boot (`epa-init` is PID 1).
 | `report_format` | `json` | Default report format (only `json` implemented in v0.1) |
 | `log_level` | `info` | One of `debug`, `info`, `warn`, `error` - controls `/var/log/epa/epa.log` verbosity |
 
+Invalid values are logged and the default is kept. `config show` prints the active values.
+
 ## Example
 
 ```

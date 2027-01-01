@@ -56,7 +56,7 @@ Buildroot does not track changes in local packages by itself) - no full kernel/t
 
 ## Rebuilding after configuration changes
 
-`make build` re-applies the defconfig when it changes, and new packages are built automatically.
+`make build` re-applies the defconfig and the kernel config fragment when they change, and new packages are built automatically.
 Changes to the toolchain options (`BR2_TOOLCHAIN_*`) or removed packages need a full rebuild:
 delete the build directory first.
 

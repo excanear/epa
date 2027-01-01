@@ -87,6 +87,24 @@ epa_fact_set_t *epa_facts_add_list(epa_fact_set_t *set, const char *key) {
     return f ? &f->children : NULL;
 }
 
+static void set_root(epa_fact_set_t *set, epa_fact_set_t *root) {
+    set->root = root;
+    for (epa_fact_t *f = set->first; f; f = f->next) {
+        set_root(&f->children, root);
+    }
+}
+
+void epa_facts_adopt(epa_fact_set_t *group, epa_fact_set_t *from) {
+    if (!group) { /* creating the group failed: already recorded as oom */
+        epa_facts_free(from);
+        return;
+    }
+    group->first = from->first;
+    group->last = from->last;
+    set_root(group, group->root);
+    from->first = from->last = NULL;
+}
+
 const epa_fact_t *epa_facts_find(const epa_fact_set_t *set, const char *key) {
     for (const epa_fact_t *f = set->first; f; f = f->next) {
         if (f->key && strcmp(f->key, key) == 0) {

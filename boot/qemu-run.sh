@@ -6,7 +6,7 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 IMAGES_DIR="${EPA_BUILD_DIR:-$REPO_ROOT/build}/images"
 
 KERNEL="$IMAGES_DIR/bzImage"
-ROOTFS="$IMAGES_DIR/rootfs.ext2"
+ROOTFS="${EPA_ROOTFS:-$IMAGES_DIR/rootfs.ext2}"
 
 if [ ! -f "$KERNEL" ] || [ ! -f "$ROOTFS" ]; then
     echo "Build images not found under $IMAGES_DIR - run scripts/build.sh first." >&2

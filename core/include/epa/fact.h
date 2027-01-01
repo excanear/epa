@@ -52,6 +52,9 @@ void epa_facts_add_unavailable(epa_fact_set_t *set, const char *key, const char 
 epa_fact_set_t *epa_facts_add_group(epa_fact_set_t *set, const char *key);
 epa_fact_set_t *epa_facts_add_list(epa_fact_set_t *set, const char *key);
 
+/* Moves all facts of a root set into an empty group; from is left empty. */
+void epa_facts_adopt(epa_fact_set_t *group, epa_fact_set_t *from);
+
 const epa_fact_t *epa_facts_find(const epa_fact_set_t *set, const char *key);
 
 /* Values may come from untrusted hardware: control characters and invalid

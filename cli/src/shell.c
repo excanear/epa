@@ -1,5 +1,6 @@
 #include "epa/cli.h"
 #include "epa/module.h"
+#include "epa/report.h"
 
 #include <string.h>
 
@@ -14,22 +15,27 @@ typedef struct epa_command {
     const char *name;
     const char *usage;
     const char *help;
+    const char *arg; /* the only accepted argument, or NULL for none */
     int (*run)(epa_shell_t *sh, int argc, char **argv);
 } epa_command_t;
 
 static int cmd_help(epa_shell_t *sh, int argc, char **argv);
 static int cmd_version(epa_shell_t *sh, int argc, char **argv);
 static int cmd_clear(epa_shell_t *sh, int argc, char **argv);
+static int cmd_config(epa_shell_t *sh, int argc, char **argv);
+static int cmd_report(epa_shell_t *sh, int argc, char **argv);
 static int cmd_reboot(epa_shell_t *sh, int argc, char **argv);
 static int cmd_poweroff(epa_shell_t *sh, int argc, char **argv);
 
 static const epa_command_t COMMANDS[] = {
-    { "help", "help [command]", "show available commands, or details about one", cmd_help },
-    { "version", "version", "show the EPA version", cmd_version },
-    { "clear", "clear", "clear the screen", cmd_clear },
-    { "reboot", "reboot", "restart the machine", cmd_reboot },
-    { "poweroff", "poweroff", "power the machine off", cmd_poweroff },
-    { "exit", "exit", "same as poweroff", cmd_poweroff },
+    { "help", "help [command]", "show available commands, or details about one", NULL, cmd_help },
+    { "version", "version", "show the EPA version", NULL, cmd_version },
+    { "clear", "clear", "clear the screen", NULL, cmd_clear },
+    { "report", "report json", "run every module and save a JSON report", "json", cmd_report },
+    { "config", "config show", "show the active configuration", "show", cmd_config },
+    { "reboot", "reboot", "restart the machine", NULL, cmd_reboot },
+    { "poweroff", "poweroff", "power the machine off", NULL, cmd_poweroff },
+    { "exit", "exit", "same as poweroff", NULL, cmd_poweroff },
 };
 #define COMMAND_COUNT (sizeof(COMMANDS) / sizeof(COMMANDS[0]))
 
@@ -102,6 +108,36 @@ static int cmd_clear(epa_shell_t *sh, int argc, char **argv) {
     return 0;
 }
 
+static int cmd_config(epa_shell_t *sh, int argc, char **argv) {
+    (void)argc, (void)argv;
+    const epa_config_t *c = sh->config;
+    epa_fact_set_t facts;
+    epa_facts_init(&facts);
+    epa_facts_add_str(&facts, "language", c->language);
+    epa_facts_add_str(&facts, "hostname", c->hostname);
+    epa_facts_add_str(&facts, "output_dir", c->output_dir);
+    epa_facts_add_str(&facts, "report_format", c->report_format);
+    epa_facts_add_str(&facts, "log_level", epa_log_level_name(c->log_level));
+    epa_render_text(sh->out, &facts);
+    epa_facts_free(&facts);
+    return 0;
+}
+
+static int cmd_report(epa_shell_t *sh, int argc, char **argv) {
+    (void)argc, (void)argv;
+    epa_module_ctx_t ctx = { .root = sh->root };
+    epa_report_result_t result;
+    fputs("Collecting, this can take a moment...\n", sh->out);
+    fflush(sh->out);
+    int err = epa_report_write_json(&ctx, sh->config, &result);
+    if (err) {
+        fprintf(sh->out, "epa: report failed: %s\n", strerror(err));
+        return 1;
+    }
+    fprintf(sh->out, "Report written to %s\nSHA-256: %s\n", result.path, result.sha256);
+    return 0;
+}
+
 static int cmd_reboot(epa_shell_t *sh, int argc, char **argv) {
     (void)argc, (void)argv;
     sh->done = true;
@@ -165,7 +201,9 @@ int epa_shell_execute(epa_shell_t *sh, char *line) {
 
     const epa_command_t *cmd = find_command(argv[0]);
     if (cmd) {
-        if (argc > 1 && cmd->run != cmd_help) {
+        bool valid = cmd->run == cmd_help ||
+                     (cmd->arg ? argc == 2 && strcmp(argv[1], cmd->arg) == 0 : argc == 1);
+        if (!valid) {
             fprintf(sh->out, "usage: %s\n", cmd->usage);
             return 1;
         }

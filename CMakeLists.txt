@@ -9,20 +9,25 @@ add_compile_definitions(_GNU_SOURCE EPA_VERSION="${PROJECT_VERSION}")
 
 # Everything but PID 1 itself, shared with the unit tests.
 add_library(epa-lib STATIC
+    core/src/config.c
     core/src/fact.c
     core/src/log.c
     core/src/module_registry.c
     core/src/process.c
     core/src/render.c
+    core/src/sha256.c
     core/src/smbios.c
     core/src/source.c
     cli/src/args.c
     cli/src/shell.c
+    modules/firmware/info.c
     modules/hardware/cpu.c
     modules/hardware/disk.c
     modules/hardware/memory.c
     modules/hardware/pci.c
     modules/hardware/usb.c
+    modules/report/json.c
+    modules/system/info.c
 )
 target_include_directories(epa-lib PUBLIC
     core/include
