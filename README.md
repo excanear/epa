@@ -76,6 +76,9 @@ make setup   # one-time: init the Buildroot submodule, check host tools
 make run     # build (if needed) and boot in QEMU, drops into epa#
 ```
 
+To boot a real or virtual machine, use the ISO that the same build produces: see
+[docs/iso.md](docs/iso.md).
+
 ## Repository layout
 
 ```

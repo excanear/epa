@@ -1,4 +1,4 @@
-.PHONY: setup build run test test-unit test-smoke test-uefi clean
+.PHONY: setup build run test test-unit test-smoke test-uefi test-iso clean
 
 setup:
 	scripts/setup.sh
@@ -9,7 +9,7 @@ build:
 run:
 	scripts/run-qemu.sh
 
-test: test-unit test-smoke test-uefi
+test: test-unit test-smoke test-uefi test-iso
 
 test-unit:
 	scripts/test-unit.sh
@@ -19,6 +19,9 @@ test-smoke:
 
 test-uefi:
 	tests/smoke/uefi_smoke.sh
+
+test-iso:
+	tests/smoke/iso_smoke.sh
 
 clean:
 	rm -rf build

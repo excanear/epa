@@ -1,8 +1,8 @@
 #include "epa/line.h"
+#include "epa/pager.h"
 
 #include <stdlib.h>
 #include <string.h>
-#include <sys/ioctl.h>
 
 #define KEY_CTRL(c) ((c) & 0x1F)
 #define DEFAULT_WIDTH 80 /* serial consoles do not know theirs */
@@ -47,12 +47,8 @@ void epa_history_free(epa_history_t *history) {
 }
 
 static size_t terminal_width(FILE *out) {
-    struct winsize ws;
-    int fd = fileno(out);
-    if (fd >= 0 && ioctl(fd, TIOCGWINSZ, &ws) == 0 && ws.ws_col >= 20) {
-        return ws.ws_col;
-    }
-    return DEFAULT_WIDTH;
+    int rows, cols;
+    return epa_terminal_size(out, &rows, &cols) ? (size_t)cols : DEFAULT_WIDTH;
 }
 
 /* Redraws the line; one that is too long scrolls sideways. */

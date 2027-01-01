@@ -1,8 +1,12 @@
 #include "epa/cli.h"
 #include "epa/module.h"
+#include "epa/pager.h"
 #include "epa/report.h"
 
+#include <linux/magic.h>
+#include <stdlib.h>
 #include <string.h>
+#include <sys/vfs.h>
 #include <termios.h>
 #include <unistd.h>
 
@@ -148,6 +152,10 @@ static int cmd_report(epa_shell_t *sh, int argc, char **argv) {
         return 1;
     }
     fprintf(sh->out, "Report written to %s\nSHA-256: %s\n", result.path, result.sha256);
+    struct statfs fs;
+    if (statfs(result.path, &fs) == 0 && (fs.f_type == TMPFS_MAGIC || fs.f_type == RAMFS_MAGIC)) {
+        fputs("Note: EPA is running from memory. This file is lost at power off.\n", sh->out);
+    }
     return 0;
 }
 
@@ -163,6 +171,32 @@ static int cmd_poweroff(epa_shell_t *sh, int argc, char **argv) {
     sh->done = true;
     sh->exit_code = EPA_SHELL_POWEROFF;
     return 0;
+}
+
+/* Runs fn, showing what it prints one screen at a time if there is a screen. */
+static int run_paged(epa_shell_t *sh, int (*fn)(epa_shell_t *, int, char **), int argc,
+                     char **argv) {
+    int rows, cols;
+    char *text = NULL;
+    size_t size;
+    FILE *screen = sh->out;
+    FILE *buffer = sh->terminal && epa_terminal_size(screen, &rows, &cols)
+                       ? open_memstream(&text, &size)
+                       : NULL;
+    if (!buffer) {
+        return fn(sh, argc, argv);
+    }
+    sh->out = buffer;
+    int status = fn(sh, argc, argv);
+    sh->out = screen;
+    if (fclose(buffer) == 0) {
+        epa_page(sh->in, screen, text, rows, cols);
+    } else {
+        fputs("epa: out of memory\n", screen);
+        status = 1;
+    }
+    free(text);
+    return status;
 }
 
 static int run_module(epa_shell_t *sh, int argc, char **argv) {
@@ -220,10 +254,11 @@ int epa_shell_execute(epa_shell_t *sh, char *line) {
             fprintf(sh->out, "usage: %s\n", cmd->usage);
             return 1;
         }
-        return cmd->run(sh, argc, argv);
+        bool paged = cmd->run == cmd_help || cmd->run == cmd_history;
+        return paged ? run_paged(sh, cmd->run, argc, argv) : cmd->run(sh, argc, argv);
     }
     if (epa_module_area_exists(argv[0])) {
-        return run_module(sh, argc, argv);
+        return run_paged(sh, run_module, argc, argv);
     }
     return fail_unknown(sh, "command", argv[0]);
 }
@@ -312,10 +347,10 @@ static bool enter_raw_mode(int fd, struct termios *saved) {
 int epa_shell_run(epa_shell_t *sh) {
     char line[MAX_LINE];
     struct termios saved;
-    bool terminal = enter_raw_mode(fileno(sh->in), &saved);
+    sh->terminal = enter_raw_mode(fileno(sh->in), &saved);
 
     while (!sh->done) {
-        bool ok = terminal ? epa_line_read(sh->in, sh->out, PROMPT, &sh->history,
+        bool ok = sh->terminal ? epa_line_read(sh->in, sh->out, PROMPT, &sh->history,
                                            epa_shell_complete, line, sizeof(line))
                            : read_plain(sh, line, sizeof(line));
         if (!ok) {
@@ -328,7 +363,7 @@ int epa_shell_run(epa_shell_t *sh) {
         fflush(sh->out);
     }
 
-    if (terminal) {
+    if (sh->terminal) {
         tcsetattr(fileno(sh->in), TCSADRAIN, &saved);
     }
     epa_history_free(&sh->history);

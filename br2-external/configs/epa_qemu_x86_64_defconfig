@@ -35,3 +35,19 @@ BR2_TARGET_ROOTFS_EXT2_SIZE="256M"
 
 # Root filesystem overlay (default /etc/epa.conf, motd, ...)
 BR2_ROOTFS_OVERLAY="$(BR2_EXTERNAL_EPA_PATH)/board/epa/qemu/rootfs-overlay"
+
+# Bootable ISO (board/epa/iso/post-image.sh): the whole system as an initramfs,
+# GRUB for BIOS and UEFI, and the host tools that put it together
+BR2_TARGET_ROOTFS_CPIO=y
+BR2_TARGET_ROOTFS_CPIO_GZIP=y
+BR2_TARGET_GRUB2=y
+BR2_TARGET_GRUB2_I386_PC=y
+BR2_TARGET_GRUB2_X86_64_EFI=y
+BR2_TARGET_GRUB2_BUILTIN_MODULES_PC="boot linux iso9660 part_msdos part_gpt normal configfile search search_fs_file biosdisk reboot halt"
+BR2_TARGET_GRUB2_BUILTIN_CONFIG_PC="$(BR2_EXTERNAL_EPA_PATH)/board/epa/iso/grub-early.cfg"
+BR2_TARGET_GRUB2_BUILTIN_MODULES_EFI="boot linux iso9660 fat part_msdos part_gpt normal configfile search search_fs_file efi_gop efi_uga reboot halt"
+BR2_TARGET_GRUB2_BUILTIN_CONFIG_EFI="$(BR2_EXTERNAL_EPA_PATH)/board/epa/iso/grub-early.cfg"
+BR2_PACKAGE_HOST_DOSFSTOOLS=y
+BR2_PACKAGE_HOST_MTOOLS=y
+BR2_PACKAGE_HOST_XORRISO=y
+BR2_ROOTFS_POST_IMAGE_SCRIPT="$(BR2_EXTERNAL_EPA_PATH)/board/epa/iso/post-image.sh"

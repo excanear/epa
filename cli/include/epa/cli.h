@@ -19,6 +19,7 @@ typedef struct epa_shell {
     const char *root; /* see epa_module_ctx_t */
     const epa_config_t *config;
     epa_history_t history;
+    bool terminal; /* in is a terminal in raw mode */
     bool done;
     int exit_code;
 } epa_shell_t;
