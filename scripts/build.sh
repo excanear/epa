@@ -20,11 +20,10 @@ if [ ! -f "$BUILD_OUT/.config" ]; then
     make O="$BUILD_OUT" BR2_EXTERNAL="$BR2_EXTERNAL_EPA_PATH" epa_qemu_x86_64_defconfig
 fi
 
-# Buildroot does not track changes in local packages: once epa has been built,
-# it has to be told explicitly to re-sync and rebuild it.
-if compgen -G "$BUILD_OUT/build/epa-*/.stamp_rsynced" >/dev/null; then
-    echo "==> Rebuilding epa from current sources..."
-    make O="$BUILD_OUT" BR2_EXTERNAL="$BR2_EXTERNAL_EPA_PATH" epa-rebuild
+# Buildroot does not track changes in local packages: drop the epa build dir so
+# the package is always rebuilt from the current sources (takes seconds).
+if compgen -G "$BUILD_OUT/build/epa-*" >/dev/null; then
+    make O="$BUILD_OUT" BR2_EXTERNAL="$BR2_EXTERNAL_EPA_PATH" epa-dirclean
 fi
 
 echo "==> Building (this can take a while the first time)..."
