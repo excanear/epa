@@ -39,12 +39,13 @@ qemu_gone() { ! kill -0 "$QEMU_PID" 2>/dev/null; }
 
 send() { printf '%s\n' "$1" >&3; }
 
+# boot <name> [extra QEMU arguments]
 boot() {
     LOG="$WORK/$1.log"
     mkfifo "$WORK/$1.in"
     exec 3<>"$WORK/$1.in"
     # -snapshot: never modify the built rootfs image.
-    bash "$REPO_ROOT/boot/qemu-run.sh" -snapshot <"$WORK/$1.in" >"$LOG" 2>&1 &
+    bash "$REPO_ROOT/boot/qemu-run.sh" -snapshot "${@:2}" <"$WORK/$1.in" >"$LOG" 2>&1 &
     QEMU_PID=$!
     wait_for "the epa# prompt" console_has "epa# "
     echo "ok: booted to epa# (${SECONDS}s)"
@@ -62,7 +63,16 @@ finish() {
     echo "ok: $1"
 }
 
-boot first
+# Disks standing in for the machine under audit. snapshot=off: writes would
+# reach the files, so that the checksum proves there were none.
+for d in sata nvme; do head -c 16M /dev/urandom >"$WORK/$d.img"; done
+sha256sum "$WORK"/*.img >"$WORK/disks.sha256"
+drive() { echo "file=$WORK/$1.img,if=none,id=$1,format=raw,snapshot=off"; }
+
+boot first \
+    -device ahci,id=ahci -drive "$(drive sata)" -device ide-hd,bus=ahci.0,drive=sata,serial=EPASATA1 \
+    -drive "$(drive nvme)" -device nvme,drive=nvme,serial=EPANVME1 \
+    -device qemu-xhci -device usb-tablet
 send "help"
 wait_for "help output" console_has "available commands:"
 echo "ok: help"
@@ -72,17 +82,41 @@ wait_for "CPU facts" console_has "logical cpus online"
 wait_for "CPU vulnerabilities" console_has "spectre v2"
 echo "ok: hardware cpu"
 
-send "hardware cpu --json"
-json_done() { tr -d '\r' <"$LOG" | grep -qx '}'; }
-wait_for "JSON output" json_done
-tr -d '\r' <"$LOG" | sed -n '/^{$/,/^}$/p' >"$WORK/cpu.json"
-python3 - "$WORK/cpu.json" <<'PY' || fail "invalid JSON from hardware cpu --json"
+# Runs each module with --json and saves the object it prints.
+for module in cpu memory pci usb disk; do
+    offset=$(stat -c %s "$LOG")
+    json_done() { tail -c "+$((offset + 1))" "$LOG" | tr -d '\r' | grep -qx '}'; }
+    send "hardware $module --json"
+    wait_for "JSON from hardware $module" json_done
+    tail -c "+$((offset + 1))" "$LOG" | tr -d '\r' | sed -n '/^{$/,/^}$/p' >"$WORK/$module.json"
+done
+python3 - "$WORK" <<'PY' || fail "unexpected facts, see above"
 import json, sys
-cpu = json.load(open(sys.argv[1]))
-assert cpu["logical_cpus_online"] >= 1 and cpu["running_in_vm"] is True, cpu
+cpu, memory, pci, usb, disk = (
+    json.load(open(f"{sys.argv[1]}/{m}.json")) for m in ("cpu", "memory", "pci", "usb", "disk"))
+
+def check(ok, what, data):
+    if not ok:
+        sys.exit(f"{what}:\n{json.dumps(data, indent=2)}")
+
+check(cpu["logical_cpus_online"] >= 1 and cpu["running_in_vm"] is True, "cpu", cpu)
+check(memory["installed_bytes"] == 512 << 20, "installed memory", memory)
+check(0 < memory["usable_bytes"] < memory["installed_bytes"], "usable memory", memory)
+drivers = {d["class"]: d["driver"] for d in pci["devices"]}
+check(drivers.get("SATA controller") == "ahci" and drivers.get("NVMe controller") == "nvme",
+      "pci drivers", pci)
+check(any("Tablet" in str(d["product"]) and d["interfaces"][0]["driver"] == "usbhid"
+          for d in usb["devices"]), "usb tablet", usb)
+disks = {d["serial"]: d for d in disk["disks"] if isinstance(d["serial"], str)}
+for serial, bus in (("EPASATA1", "ATA"), ("EPANVME1", "NVMe")):
+    d = disks.get(serial, {})
+    check(d.get("bus") == bus and d["size_bytes"] == 16 << 20, serial, disk)
+    check(d["smart"].get("health") == "passed", f"{serial} SMART", d)
 PY
-echo "ok: hardware cpu --json"
+echo "ok: hardware cpu, memory, pci, usb, disk (--json)"
 finish "exit" "shell exited, powering off"
+sha256sum --quiet -c "$WORK/disks.sha256" || fail "a target disk was modified"
+echo "ok: target disks untouched"
 
 boot second
 finish "reboot" "shell exited, rebooting" # QEMU runs with -no-reboot

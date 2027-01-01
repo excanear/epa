@@ -66,6 +66,18 @@ int main(void) {
     free(s);
     epa_facts_free(&set);
 
+    epa_facts_init(&set);
+    epa_facts_add_bytes(&set, "a", 1023);
+    epa_facts_add_bytes(&set, "b", 1536);
+    epa_facts_add_bytes(&set, "c", 2199023255552ULL);
+    s = render(epa_render_text, &set);
+    CHECK_STR(s, "a : 1023 bytes\nb : 1.5 KiB (1536 bytes)\nc : 2.0 TiB (2199023255552 bytes)\n");
+    free(s);
+    s = render(epa_render_json, &set);
+    CHECK_STR(s, "{\n  \"a\": 1023,\n  \"b\": 1536,\n  \"c\": 2199023255552\n}\n");
+    free(s);
+    epa_facts_free(&set);
+
     /* NULL sets are tolerated */
     epa_facts_add_str(NULL, "k", "v");
     CHECK(epa_facts_add_group(NULL, "k") == NULL);

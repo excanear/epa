@@ -16,6 +16,22 @@ int epa_source_read(const epa_module_ctx_t *ctx, const char *path, char *buf, si
 void epa_source_add_str(const epa_module_ctx_t *ctx, epa_fact_set_t *out, const char *key,
                         const char *path);
 
+/* Same, but any failure is reported as the given reason: for attributes whose
+ * absence has a known meaning. */
+void epa_source_add_optional(const epa_module_ctx_t *ctx, epa_fact_set_t *out, const char *key,
+                             const char *path, const char *reason);
+
+/* Reads a whole (binary) file of at most max bytes into malloc'ed *data. */
+int epa_source_read_all(const epa_module_ctx_t *ctx, const char *path, size_t max,
+                        unsigned char **data, size_t *size);
+
+/* Reads the target of a symbolic link. Returns 0 or an errno value. */
+int epa_source_link(const epa_module_ctx_t *ctx, const char *path, char *buf, size_t size);
+
+/* Adds the last component of a link target, e.g. a driver name. */
+void epa_source_add_link_name(const epa_module_ctx_t *ctx, epa_fact_set_t *out, const char *key,
+                              const char *path, const char *reason);
+
 /* Lists a directory sorted by name, without dot entries. Returns the count or
  * -1 with errno set; release with epa_source_free_list(). */
 int epa_source_list(const epa_module_ctx_t *ctx, const char *path, char ***names);

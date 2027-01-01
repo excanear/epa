@@ -6,6 +6,7 @@
 #include <limits.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 static int full_path(const epa_module_ctx_t *ctx, const char *path, char *buf, size_t size) {
     int n = snprintf(buf, size, "%s%s", ctx->root, path);
@@ -53,6 +54,68 @@ void epa_source_add_str(const epa_module_ctx_t *ctx, epa_fact_set_t *out, const 
     } else {
         epa_facts_add_str(out, key, buf);
     }
+}
+
+void epa_source_add_optional(const epa_module_ctx_t *ctx, epa_fact_set_t *out, const char *key,
+                             const char *path, const char *reason) {
+    char buf[512];
+    if (epa_source_read(ctx, path, buf, sizeof(buf)) == 0) {
+        epa_facts_add_str(out, key, buf);
+    } else {
+        epa_facts_add_unavailable(out, key, reason);
+    }
+}
+
+int epa_source_read_all(const epa_module_ctx_t *ctx, const char *path, size_t max,
+                        unsigned char **data, size_t *size) {
+    FILE *f = epa_source_open(ctx, path);
+    if (!f) {
+        return errno;
+    }
+    unsigned char *buf = malloc(max + 1);
+    if (!buf) {
+        fclose(f);
+        return ENOMEM;
+    }
+    errno = 0;
+    size_t got = fread(buf, 1, max + 1, f);
+    int err = ferror(f) ? (errno ? errno : EIO) : got > max ? EFBIG : got == 0 ? ENODATA : 0;
+    fclose(f);
+    if (err) {
+        free(buf);
+        return err;
+    }
+    *data = buf;
+    *size = got;
+    return 0;
+}
+
+int epa_source_link(const epa_module_ctx_t *ctx, const char *path, char *buf, size_t size) {
+    char full[PATH_MAX];
+    int err = full_path(ctx, path, full, sizeof(full));
+    if (err) {
+        return err;
+    }
+    ssize_t n = readlink(full, buf, size);
+    if (n < 0) {
+        return errno;
+    }
+    if ((size_t)n >= size) {
+        return ENAMETOOLONG;
+    }
+    buf[n] = '\0';
+    return 0;
+}
+
+void epa_source_add_link_name(const epa_module_ctx_t *ctx, epa_fact_set_t *out, const char *key,
+                              const char *path, const char *reason) {
+    char target[PATH_MAX];
+    if (epa_source_link(ctx, path, target, sizeof(target)) != 0) {
+        epa_facts_add_unavailable(out, key, reason);
+        return;
+    }
+    const char *slash = strrchr(target, '/');
+    epa_facts_add_str(out, key, slash ? slash + 1 : target);
 }
 
 static int not_hidden(const struct dirent *entry) {

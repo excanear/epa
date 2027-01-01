@@ -53,8 +53,7 @@ EPA is under active early development. **v0.1** is the current milestone:
 | Area | Status |
 |---|---|
 | Boot to `epa#` shell (Buildroot + custom PID 1 init) | ✅ works in QEMU |
-| `hardware cpu` (text and `--json`) | ✅ done |
-| `hardware memory / pci / usb / disk` | planned |
+| `hardware cpu / memory / pci / usb / disk` (text and `--json`) | ✅ done |
 | `firmware info` (BIOS/UEFI, SMBIOS, ACPI, Secure Boot, TPM) | planned |
 | `system info` | planned |
 | `report json` | planned |

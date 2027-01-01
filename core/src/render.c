@@ -59,10 +59,26 @@ static bool all_scalar(const epa_fact_set_t *set) {
     return true;
 }
 
+static void text_bytes(FILE *out, unsigned long long n) {
+    static const char *const UNITS[] = { "KiB", "MiB", "GiB", "TiB", "PiB", "EiB" };
+    if (n < 1024) {
+        fprintf(out, "%llu bytes", n);
+        return;
+    }
+    double value = (double)n / 1024;
+    size_t unit = 0;
+    while (value >= 1024 && unit < sizeof(UNITS) / sizeof(UNITS[0]) - 1) {
+        value /= 1024;
+        unit++;
+    }
+    fprintf(out, "%.1f %s (%llu bytes)", value, UNITS[unit], n);
+}
+
 static void text_scalar(FILE *out, const epa_fact_t *f) {
     switch (f->type) {
         case EPA_FACT_STR:  text_str(out, f->str); break;
         case EPA_FACT_UINT: fprintf(out, "%llu", f->num); break;
+        case EPA_FACT_BYTES: text_bytes(out, f->num); break;
         case EPA_FACT_BOOL: fputs(f->num ? "yes" : "no", out); break;
         default:
             fputs("not available (", out);
@@ -171,6 +187,7 @@ static void json_set(FILE *out, const epa_fact_set_t *set, bool list, int indent
         }
         switch (f->type) {
             case EPA_FACT_STR:  json_str(out, f->str); break;
+            case EPA_FACT_BYTES:
             case EPA_FACT_UINT: fprintf(out, "%llu", f->num); break;
             case EPA_FACT_BOOL: fputs(f->num ? "true" : "false", out); break;
             case EPA_FACT_UNAVAILABLE:

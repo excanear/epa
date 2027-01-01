@@ -54,6 +54,12 @@ Editing files under `core/`, `cli/`, or `modules/` and re-running `make build` t
 incremental rebuild of just the `epa` package (`scripts/build.sh` calls `epa-dirclean`, since
 Buildroot does not track changes in local packages by itself) - no full kernel/toolchain rebuild needed.
 
+## Rebuilding after configuration changes
+
+`make build` re-applies the defconfig when it changes, and new packages are built automatically.
+Changes to the toolchain options (`BR2_TOOLCHAIN_*`) or removed packages need a full rebuild:
+delete the build directory first.
+
 ## Troubleshooting
 
 - **"No rule to make target ..._defconfig"**: the project path contains a space, or `BR2_EXTERNAL`

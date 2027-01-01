@@ -63,6 +63,11 @@ void epa_facts_add_uint(epa_fact_set_t *set, const char *key, unsigned long long
     if (f) f->num = value;
 }
 
+void epa_facts_add_bytes(epa_fact_set_t *set, const char *key, unsigned long long value) {
+    epa_fact_t *f = add(set, EPA_FACT_BYTES, key, NULL);
+    if (f) f->num = value;
+}
+
 void epa_facts_add_bool(epa_fact_set_t *set, const char *key, bool value) {
     epa_fact_t *f = add(set, EPA_FACT_BOOL, key, NULL);
     if (f) f->num = value;

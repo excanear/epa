@@ -1,4 +1,4 @@
-foreach(name args render shell cpu)
+foreach(name args render shell process cpu memory pci usb disk)
     add_executable(test_${name} test_${name}.c)
     target_link_libraries(test_${name} PRIVATE epa-lib)
     add_test(NAME ${name} COMMAND test_${name})

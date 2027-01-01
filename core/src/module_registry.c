@@ -3,9 +3,17 @@
 #include <string.h>
 
 extern const epa_module_t epa_module_hardware_cpu;
+extern const epa_module_t epa_module_hardware_memory;
+extern const epa_module_t epa_module_hardware_pci;
+extern const epa_module_t epa_module_hardware_usb;
+extern const epa_module_t epa_module_hardware_disk;
 
 const epa_module_t *const epa_modules[] = {
     &epa_module_hardware_cpu,
+    &epa_module_hardware_memory,
+    &epa_module_hardware_pci,
+    &epa_module_hardware_usb,
+    &epa_module_hardware_disk,
     NULL,
 };
 

@@ -12,6 +12,8 @@
 
 - Never print. Add facts (`epa/fact.h`); the renderers produce text and JSON.
 - Read `/proc` and `/sys` only through `epa/source.h`, so that tests can supply fake trees.
+- External programs (only `smartctl` so far) run through `epa_process_run()`: no shell, with a
+  timeout and an output limit.
 - Read-only: a module never mounts, writes to or changes anything on the machine.
 - Never guess. If a value is missing, call `epa_facts_add_unavailable()` with the reason.
 - Return non-zero only if the module could not run at all (e.g. `ENOMEM`).

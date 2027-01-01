@@ -12,11 +12,17 @@ add_library(epa-lib STATIC
     core/src/fact.c
     core/src/log.c
     core/src/module_registry.c
+    core/src/process.c
     core/src/render.c
+    core/src/smbios.c
     core/src/source.c
     cli/src/args.c
     cli/src/shell.c
     modules/hardware/cpu.c
+    modules/hardware/disk.c
+    modules/hardware/memory.c
+    modules/hardware/pci.c
+    modules/hardware/usb.c
 )
 target_include_directories(epa-lib PUBLIC
     core/include

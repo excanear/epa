@@ -14,6 +14,7 @@
 typedef enum {
     EPA_FACT_STR,
     EPA_FACT_UINT,
+    EPA_FACT_BYTES, /* JSON: plain number; text: human-readable size */
     EPA_FACT_BOOL,
     EPA_FACT_UNAVAILABLE, /* str holds the reason */
     EPA_FACT_GROUP,
@@ -45,6 +46,7 @@ bool epa_facts_oom(const epa_fact_set_t *set);
 /* Keys are snake_case; pass NULL as key when adding to a list. */
 void epa_facts_add_str(epa_fact_set_t *set, const char *key, const char *value);
 void epa_facts_add_uint(epa_fact_set_t *set, const char *key, unsigned long long value);
+void epa_facts_add_bytes(epa_fact_set_t *set, const char *key, unsigned long long value);
 void epa_facts_add_bool(epa_fact_set_t *set, const char *key, bool value);
 void epa_facts_add_unavailable(epa_fact_set_t *set, const char *key, const char *reason);
 epa_fact_set_t *epa_facts_add_group(epa_fact_set_t *set, const char *key);

@@ -15,9 +15,13 @@ export PATH="$CLEAN_PATH"
 
 cd "$BUILDROOT_DIR"
 
-if [ ! -f "$BUILD_OUT/.config" ]; then
+# Reconfigure whenever the defconfig changed since it was last applied.
+DEFCONFIG="$BR2_EXTERNAL_EPA_PATH/configs/epa_qemu_x86_64_defconfig"
+APPLIED="$BUILD_OUT/.epa-applied-defconfig"
+if [ ! -f "$BUILD_OUT/.config" ] || ! cmp -s "$DEFCONFIG" "$APPLIED"; then
     echo "==> Configuring Buildroot (epa_qemu_x86_64_defconfig)..."
     make O="$BUILD_OUT" BR2_EXTERNAL="$BR2_EXTERNAL_EPA_PATH" epa_qemu_x86_64_defconfig
+    cp "$DEFCONFIG" "$APPLIED"
 fi
 
 # Buildroot does not track changes in local packages: drop the epa build dir so

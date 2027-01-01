@@ -1,29 +1,10 @@
-#include "epa/module.h"
-#include "test.h"
+#include "module_test.h"
 
 #define CPU(n, package, core, ucode) \
     "processor\t: " #n "\nvendor_id\t: GenuineIntel\ncpu family\t: 6\nmodel\t\t: 85\n" \
     "model name\t: Test CPU @ 2.00GHz\nstepping\t: 4\nmicrocode\t: " ucode "\n" \
     "cpu MHz\t\t: 2000.123\nphysical id\t: " #package "\ncore id\t\t: " #core "\n" \
     "flags\t\t: fpu nx aes svm_lock vmx smep\naddress sizes\t: 46 bits physical, 48 bits virtual\n\n"
-
-static const epa_fact_t *get(const epa_fact_set_t *set, const char *key) {
-    static const epa_fact_t missing = { .type = EPA_FACT_UNAVAILABLE, .str = "MISSING FACT" };
-    const epa_fact_t *f = epa_facts_find(set, key);
-    if (!f) {
-        fprintf(stderr, "missing fact: %s\n", key);
-        test_failures++;
-    }
-    return f ? f : &missing;
-}
-
-static void run(const char *root, epa_fact_set_t *facts) {
-    const epa_module_t *m = epa_module_find("hardware", "cpu");
-    epa_module_ctx_t ctx = { .root = root };
-    epa_facts_init(facts);
-    CHECK(m && m->run(&ctx, facts) == 0);
-    CHECK(!epa_facts_oom(facts));
-}
 
 static void test_two_sockets(void) {
     char *root = fixture_root();
@@ -41,7 +22,7 @@ static void test_two_sockets(void) {
     fixture_write(root, SYS "/vulnerabilities/l1tf", "Not affected\n");
 
     epa_fact_set_t facts;
-    run(root, &facts);
+    run_module("cpu", root, &facts);
     CHECK_STR(get(&facts, "model_name")->str, "Test CPU @ 2.00GHz");
     CHECK_STR(get(&facts, "model")->str, "85");
     CHECK(get(&facts, "sockets")->num == 2);
@@ -80,7 +61,7 @@ static void test_vm(void) {
     fixture_write(root, "/proc/cpuinfo",
                   "processor\t: 0\nmicrocode\t: 0xffffffff\nflags\t\t: fpu hypervisor\n");
     epa_fact_set_t facts;
-    run(root, &facts);
+    run_module("cpu", root, &facts);
     CHECK(get(&facts, "running_in_vm")->num == 1);
     CHECK(get(&facts, "microcode")->type == EPA_FACT_UNAVAILABLE);
     CHECK(get(&facts, "virtualization")->type == EPA_FACT_UNAVAILABLE);
@@ -92,7 +73,7 @@ static void test_vm(void) {
 
 static void test_nothing_there(void) {
     epa_fact_set_t facts;
-    run("/nonexistent", &facts);
+    run_module("cpu", "/nonexistent", &facts);
     for (const epa_fact_t *f = facts.first; f; f = f->next) {
         CHECK(f->type == EPA_FACT_UNAVAILABLE);
     }

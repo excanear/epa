@@ -59,7 +59,8 @@ in v0.1 (see `plugins/README.md` for when that changes).
 ## Data sources
 
 Facts are read natively from `/proc` and `/sys` wherever practical. The sole vendored external
-tool in v0.1 is `smartmontools` (`smartctl -j`), used for disk SMART data - reimplementing
+tool in v0.1 is `smartmontools` (`smartctl --json=g`, information options only), used for disk
+identity and SMART data - reimplementing
 ATA/NVMe SMART parsing was judged not worth it. Everything else (CPU/cpuid, PCI, USB, DMI/SMBIOS,
 ACPI, TPM, procfs-derived system facts) is parsed directly in `core`/`modules`.
 
