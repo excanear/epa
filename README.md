@@ -6,7 +6,7 @@
 auditing, inventory, and incident response.**
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Status](https://img.shields.io/badge/status-v0.1_in_progress-yellow.svg)](docs/roadmap.md)
+[![Status](https://img.shields.io/badge/status-v0.1.0-green.svg)](docs/roadmap.md)
 [![Platform](https://img.shields.io/badge/platform-x86__64_%7C_QEMU-lightgrey.svg)](docs/build.md)
 [![Language](https://img.shields.io/badge/language-C-informational.svg)](core/)
 
@@ -49,7 +49,9 @@ Linux distro with tools bolted on.
 
 ## Status
 
-EPA is under active early development. **v0.1** is the current milestone:
+**v0.1.0** is the first release: download the bootable ISO from the
+[releases page](https://github.com/excanear/epa/releases). It is tested in QEMU, not yet on real
+hardware.
 
 | Area | Status |
 |---|---|
