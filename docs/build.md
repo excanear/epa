@@ -37,15 +37,21 @@ export EPA_BUILD_DIR=~/epa-build
 
 All scripts honour both variables. `make clean` only removes the in-repo `build/`.
 
-## Smoke test
+## Tests
 
-`make test` boots the image in QEMU, waits for `epa#`, runs `help`, then `exit`, and checks that
-the appliance powers off. `EPA_SMOKE_TIMEOUT` (seconds, default 120) bounds the whole run.
+`make test` runs both suites:
+
+- `make test-unit` builds the C code for the host with ASan/UBSan and runs `tests/unit/`. It needs
+  neither Buildroot nor QEMU.
+- `make test-smoke` boots the built image in QEMU, runs commands at `epa#` and checks `exit` and
+  `reboot`. Run `make build` first: it tests the image as last built. Needs `python3`.
+
+ `EPA_SMOKE_TIMEOUT` (seconds, default 60) bounds the whole run.
 
 ## Rebuilding after C source changes
 
 Editing files under `core/`, `cli/`, or `modules/` and re-running `make build` triggers an
-incremental rebuild of just the `epa` package (`scripts/build.sh` calls `epa-rebuild`, since
+incremental rebuild of just the `epa` package (`scripts/build.sh` calls `epa-dirclean`, since
 Buildroot does not track changes in local packages by itself) - no full kernel/toolchain rebuild needed.
 
 ## Troubleshooting

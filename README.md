@@ -52,8 +52,9 @@ EPA is under active early development. **v0.1** is the current milestone:
 
 | Area | Status |
 |---|---|
-| Boot to `epa#` shell (Buildroot + custom PID 1 init) | 🚧 in progress |
-| `hardware cpu / memory / pci / usb / disk` | planned |
+| Boot to `epa#` shell (Buildroot + custom PID 1 init) | ✅ works in QEMU |
+| `hardware cpu` (text and `--json`) | ✅ done |
+| `hardware memory / pci / usb / disk` | planned |
 | `firmware info` (BIOS/UEFI, SMBIOS, ACPI, Secure Boot, TPM) | planned |
 | `system info` | planned |
 | `report json` | planned |
@@ -101,8 +102,8 @@ mechanisms, and it never will by design. Use it responsibly and only where you h
 ## Contributing
 
 The project is young and the architecture is still settling — see
-[docs/architecture.md](docs/architecture.md) for the module contract before adding a new one, and
-[docs/module-authoring.md](docs/module-authoring.md) once it lands (v0.1 milestone M7).
+[docs/architecture.md](docs/architecture.md) for the module contract and
+[docs/module-authoring.md](docs/module-authoring.md) before adding a new one.
 
 ## License
 

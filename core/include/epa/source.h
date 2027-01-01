@@ -1,0 +1,24 @@
+#ifndef EPA_SOURCE_H
+#define EPA_SOURCE_H
+
+#include "epa/module.h"
+
+/* Helpers to read /proc and /sys below ctx->root. */
+
+/* Opens a file read-only; NULL with errno set on failure. */
+FILE *epa_source_open(const epa_module_ctx_t *ctx, const char *path);
+
+/* Reads the first line of a file without surrounding whitespace.
+ * Returns 0 or an errno value (ENODATA if the file is empty). */
+int epa_source_read(const epa_module_ctx_t *ctx, const char *path, char *buf, size_t size);
+
+/* Adds the first line of a file as a string, or the reason it is missing. */
+void epa_source_add_str(const epa_module_ctx_t *ctx, epa_fact_set_t *out, const char *key,
+                        const char *path);
+
+/* Lists a directory sorted by name, without dot entries. Returns the count or
+ * -1 with errno set; release with epa_source_free_list(). */
+int epa_source_list(const epa_module_ctx_t *ctx, const char *path, char ***names);
+void epa_source_free_list(char **names, int count);
+
+#endif

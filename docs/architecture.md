@@ -14,7 +14,8 @@ epa# shell (cli/) <-> module registry (core/ + modules/) <-> report generator (m
 
 There is no login prompt, no getty, no other userspace program. `epa-init` mounts `/proc`,
 `/sys`, `/dev`, reads `/etc/epa.conf`, forks the interactive shell, and reaps children until the
-shell exits, at which point it powers the machine off.
+shell exits, at which point it powers the machine off (or restarts it, for `reboot`). If the shell
+ends any other way, e.g. a crashing module, it is started again.
 
 ## Repository layout
 
@@ -47,6 +48,10 @@ typedef struct epa_module {
     int (*run)(const epa_module_ctx_t *ctx, epa_fact_set_t *out);
 } epa_module_t;
 ```
+
+`ctx->root` prefixes every `/proc` and `/sys` path: empty on the target, a fixture directory in
+unit tests. A value that cannot be read is recorded with its reason
+(`epa_facts_add_unavailable()`), which JSON shows as `{"available": false, "reason": "..."}`.
 
 Modules register into a static table (`core/src/module_registry.c`); there is no dynamic loading
 in v0.1 (see `plugins/README.md` for when that changes).

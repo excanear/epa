@@ -38,6 +38,7 @@ void epa_log(epa_log_level_t level, const char *fmt, ...) {
     fprintf(stdout, "[%s] ", level_name(level));
     vfprintf(stdout, fmt, args);
     fputc('\n', stdout);
+    fflush(stdout); /* or a forked child would print it again */
     va_end(args);
 
     if (g_log_file) {
