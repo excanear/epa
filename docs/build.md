@@ -23,7 +23,8 @@ make run     # boot the result in QEMU, drops into epa#
 enough for day-to-day use.
 
 Build output goes to `build/` (gitignored). Images end up at `build/images/bzImage` and
-`build/images/rootfs.ext2`.
+`build/images/rootfs.ext2`, for QEMU, and the bootable ISO at `build/images/epa-x86_64.iso`: see
+[iso.md](iso.md).
 
 ### Repo on a Windows drive (WSL2)
 
@@ -45,6 +46,7 @@ All scripts honour both variables. `make clean` only removes the in-repo `build/
   neither Buildroot nor QEMU.
 - `make test-smoke` boots the built image in QEMU, runs commands at `epa#` and checks `exit` and
   `reboot`. Run `make build` first: it tests the image as last built. Needs `python3`.
+- `make test-iso` boots the ISO as a CD and as a USB drive, on BIOS and UEFI. Needs `ovmf`.
 - `make test-uefi` boots the same image on UEFI firmware with a TPM 2.0, with Secure Boot off and
   on. Needs the `ovmf` and `swtpm` packages.
 

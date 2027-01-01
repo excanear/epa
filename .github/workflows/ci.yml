@@ -46,6 +46,13 @@ jobs:
       - run: make build
       - run: make test-smoke
       - run: make test-uefi
+      - run: make test-iso
+      - uses: actions/upload-artifact@v7
+        with:
+          name: epa-x86_64-iso
+          path: |
+            build/images/epa-x86_64.iso
+            build/images/epa-x86_64.iso.sha256
       - uses: actions/upload-artifact@v7
         with:
           name: epa-qemu-x86_64

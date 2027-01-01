@@ -21,6 +21,9 @@ define EPA_INSTALL_INIT_CMDS
 	# EPA is its own init - no external init system is used.
 	rm -f $(TARGET_DIR)/sbin/init
 	ln -sf ../usr/bin/epa-init $(TARGET_DIR)/sbin/init
+	# Entry point of the initramfs; also keeps Buildroot from adding its own
+	# /init, a shell script that could not run here.
+	ln -sf usr/bin/epa-init $(TARGET_DIR)/init
 endef
 
 define EPA_POST_INSTALL_TARGET

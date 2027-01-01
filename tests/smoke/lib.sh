@@ -37,13 +37,18 @@ qemu_gone() { ! kill -0 "$QEMU_PID" 2>/dev/null; }
 
 send() { printf '%s\n' "$1" >&3; }
 
-# boot <name> [extra QEMU arguments]
-boot() {
+# launch <name> <command...>: starts a QEMU with its serial port on stdin/stdout.
+launch() {
     LOG="$WORK/$1.log"
     mkfifo "$WORK/$1.in"
     exec 3<>"$WORK/$1.in"
-    bash "$REPO_ROOT/boot/qemu-run.sh" "${@:2}" <"$WORK/$1.in" >"$LOG" 2>&1 &
+    "${@:2}" <"$WORK/$1.in" >"$LOG" 2>&1 &
     QEMU_PID=$!
+}
+
+# boot <name> [extra QEMU arguments]: boots kernel and root filesystem directly.
+boot() {
+    launch "$1" bash "$REPO_ROOT/boot/qemu-run.sh" "${@:2}"
     wait_for "the epa# prompt" console_has "epa# "
     echo "ok: booted to epa# (${SECONDS}s)"
 }
