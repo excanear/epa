@@ -35,8 +35,11 @@ Get `epa-x86_64.iso` and `epa-x86_64.iso.sha256` from the
 [latest release](https://github.com/excanear/epa/releases/latest), then check the download:
 
 ```sh
-sha256sum -c epa-x86_64.iso.sha256                  # Linux
-Get-FileHash epa-x86_64.iso -Algorithm SHA256       # Windows PowerShell: compare with the .sha256 file
+# Linux
+sha256sum -c epa-x86_64.iso.sha256
+
+# Windows PowerShell: the result must match the .sha256 file
+Get-FileHash epa-x86_64.iso -Algorithm SHA256
 ```
 
 You need a 64-bit x86 machine with 512 MB of RAM and **Secure Boot turned off**, as the ISO is not
@@ -137,7 +140,8 @@ Output and reports contain serial numbers. Remove them before sharing in public.
 Needs Linux, or WSL2 on Windows, in a path **without spaces**. On Ubuntu or Debian:
 
 ```sh
-sudo apt install build-essential cmake git bc rsync cpio unzip wget libncurses-dev qemu-system-x86
+sudo apt install build-essential cmake git bc rsync cpio \
+    unzip wget libncurses-dev qemu-system-x86
 
 git clone https://github.com/excanear/epa.git
 cd epa
